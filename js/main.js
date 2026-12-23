@@ -69,7 +69,6 @@ async function runHeroAnimation() {
   await wait(2500);
 
   while (true) {
-    // Le titre change.
     titleIndex = (titleIndex + 1) % heroTitles.length;
 
     await changePhrase(
@@ -79,7 +78,6 @@ async function runHeroAnimation() {
 
     await wait(2200);
 
-    // La spécialité change.
     specialtyIndex = (specialtyIndex + 1) % specialties.length;
 
     await changePhrase(
@@ -93,6 +91,7 @@ async function runHeroAnimation() {
 }
 
 runHeroAnimation();
+
 /* ==============================
    YOUTUBE API
 ============================== */
@@ -131,18 +130,23 @@ loadYouTubeAPI();
 ============================== */
 
 function updateButtons(card, state) {
-  const play = card?.querySelector(".play-button");
+  const play = card?.querySelector(".play-control");
+  const controls = card?.querySelector(".beat-controls");
 
-  if (!play) return;
+  if (!play || !controls) return;
 
   const labels = {
-    play: "▶ PLAY",
-    playing: "▶ EN COURS",
-    paused: "▶ REPRENDRE",
-    ended: "▶ REJOUER"
+    play: "▶ START",
+    playing: "▶ LISTENING",
+    paused: "▶ RESUME",
+    ended: "▶ REPLAY"
   };
 
   play.textContent = labels[state] || labels.play;
+
+  const isActive = ["playing", "paused", "ended"].includes(state);
+
+  controls.classList.toggle("is-active", isActive);
 }
 
 function stopCurrent() {
@@ -200,6 +204,10 @@ function startProgressTimer() {
   progressTimer = setInterval(updateProgress, 500);
 }
 
+/* ==============================
+   PLAY BEAT
+============================== */
+
 function playBeat(beat, card) {
   if (!ytReady) {
     if (status) {
@@ -210,9 +218,19 @@ function playBeat(beat, card) {
     return;
   }
 
-  // Si le beat est déjà chargé, on reprend la lecture.
+  // Le beat est déjà chargé : on reprend ou on relance.
   if (activeBeat === beat.id && playerInstance) {
-    playerInstance.playVideo();
+    const playerState = playerInstance.getPlayerState();
+
+    if (playerState === YT.PlayerState.PAUSED) {
+      // En pause : on reprend à la position actuelle.
+      playerInstance.playVideo();
+    } else {
+      // En lecture ou terminé : on repart du début.
+      playerInstance.seekTo(0, true);
+      playerInstance.playVideo();
+    }
+
     return;
   }
 
@@ -295,7 +313,7 @@ function createCard(beat) {
 
   card.className = "beat";
 
-  // Cover
+  // Cover : image uniquement.
   const cover = document.createElement("div");
 
   cover.className = "cover";
@@ -311,20 +329,19 @@ function createCard(beat) {
     img.src = `https://i.ytimg.com/vi/${beat.id}/hqdefault.jpg`;
   };
 
-  // Play button
-  const play = document.createElement("button");
+  cover.append(img);
 
-  play.type = "button";
-  play.className = "play-button";
-  play.textContent = "▶ PLAY";
-  play.setAttribute("aria-label", `Lire ${beat.title}`);
-
-  cover.append(img, play);
-
-  // Controls
+  // Contrôles de lecture.
   const controls = document.createElement("div");
 
   controls.className = "beat-controls";
+
+  const play = document.createElement("button");
+
+  play.type = "button";
+  play.className = "play-control";
+  play.textContent = "▶ START LISTENING";
+  play.setAttribute("aria-label", `Lire ${beat.title}`);
 
   const pause = document.createElement("button");
 
@@ -350,9 +367,9 @@ function createCard(beat) {
   progress.step = "0.1";
   progress.setAttribute("aria-label", `Position dans ${beat.title}`);
 
-  controls.append(pause, stop, progress);
+  controls.append(play, pause, stop, progress);
 
-  // Title and date
+  // Titre et date.
   const info = document.createElement("div");
 
   info.className = "title";
@@ -374,7 +391,7 @@ function createCard(beat) {
 
   card.append(cover, controls, info);
 
-  // Events
+  // Événements.
   play.addEventListener("click", () => {
     playBeat(beat, card);
   });
