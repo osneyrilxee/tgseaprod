@@ -535,13 +535,87 @@ main,
    FOOTER
 ============================== */
 
-.foot {
+.site-footer {
+  padding: 35px clamp(20px, 5vw, 70px) 25px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.footer-top,
+.footer-bottom {
   display: flex;
   justify-content: space-between;
-  gap: 15px;
-  padding: 25px 0 35px;
+  align-items: center;
+  gap: 20px;
+}
+
+.footer-brand {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--text);
+}
+
+.footer-tagline,
+.footer-bottom {
+  color: var(--muted);
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+.footer-socials {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 32px;
+  padding: 30px 0;
+}
+
+.footer-socials a {
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  transition: color .25s ease, transform .25s ease;
+}
+
+.footer-socials a:hover {
+  transform: translateY(-2px);
+}
+
+.footer-bottom {
+  padding-top: 20px;
   border-top: 1px solid var(--line);
-  font-size: 9px;
+}
+
+#youtube:hover {
+    color: rgb(233, 83, 108);
+}
+
+#instagram:hover {
+    color: rgb(218, 95, 218);
+}
+
+#soundcloud:hover {
+    color: rgb(252, 136, 59);
+}
+
+#twitter:hover {
+    color: rgb(81, 183, 252);
+}
+
+
+@media (max-width: 600px) {
+  .footer-top,
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+  }
+
+  .footer-socials {
+    gap: 20px;
+  }
 }
 
 /* ==============================
