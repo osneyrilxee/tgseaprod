@@ -1,3 +1,4 @@
+
 const BASE_URL = import.meta.env.BASE_URL;
 
 const grid = document.querySelector("#beats");
@@ -47,17 +48,31 @@ const reducedMotion = window.matchMedia(
 const wait = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
-async function changePhrase(element, phrase, isUniqueSounds = false) {
-  if (!element) return;
+async function changeHeroPhrases(title, specialty) {
+  if (!heroTitle || !specialtyText) return;
 
-  element.classList.add("is-changing");
-
+  // 1. Le titre principal disparaît
+  heroTitle.classList.add("is-changing");
   await wait(650);
 
-  element.textContent = phrase;
-  element.classList.toggle("unique-sounds", isUniqueSounds);
+  // 2. Le titre change et réapparaît
+  heroTitle.textContent = title;
+  heroTitle.classList.remove("is-changing");
 
-  element.classList.remove("is-changing");
+  // 3. Petit décalage avant la spécialité
+  await wait(350);
+
+  // 4. La spécialité disparaît
+  specialtyText.classList.add("is-changing");
+  await wait(650);
+
+  // 5. La spécialité change et réapparaît
+  specialtyText.textContent = specialty;
+  specialtyText.classList.toggle(
+    "unique-sounds",
+    specialty === "UNIQUE SOUNDS"
+  );
+  specialtyText.classList.remove("is-changing");
 }
 
 async function runHeroAnimation() {
@@ -70,20 +85,11 @@ async function runHeroAnimation() {
 
   while (true) {
     titleIndex = (titleIndex + 1) % heroTitles.length;
-
-    await changePhrase(
-      heroTitle,
-      heroTitles[titleIndex]
-    );
-
-    await wait(2200);
-
     specialtyIndex = (specialtyIndex + 1) % specialties.length;
 
-    await changePhrase(
-      specialtyText,
-      specialties[specialtyIndex],
-      specialties[specialtyIndex] === "UNIQUE SOUNDS"
+    await changeHeroPhrases(
+      heroTitles[titleIndex],
+      specialties[specialtyIndex]
     );
 
     await wait(2500);
@@ -340,7 +346,7 @@ function createCard(beat) {
 
   play.type = "button";
   play.className = "play-control";
-  play.textContent = "▶ START LISTENING";
+  play.textContent = "▶ START";
   play.setAttribute("aria-label", `Lire ${beat.title}`);
 
   const pause = document.createElement("button");

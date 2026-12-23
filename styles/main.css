@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap');
 
 /* ==============================
@@ -180,6 +181,8 @@ main,
   line-height: 1.1;
 }
 
+/* Les deux textes utilisent exactement la même transition. */
+
 #hero-title-text,
 #specialty-text {
   display: inline-block;
@@ -194,26 +197,50 @@ main,
 }
 
 /* ==============================
-   TITLE LIGHT REFLECTION
+   FULL HERO LIGHT REFLECTION
 ============================== */
 
-.hero-title::after {
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero::after {
   content: "";
   position: absolute;
-  z-index: 2;
-  top: -25%;
-  bottom: -25%;
-  left: -35%;
-  width: 18%;
+  z-index: 3;
+  top: 10%;
+  bottom: 10%;
+  left: -40%;
+  width: 25%;
   pointer-events: none;
+
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, .16),
+    rgba(255, 255, 255, .13),
+    rgba(255, 255, 255, .22),
     transparent
   );
+
   transform: skewX(-20deg);
-  animation: title-shine 8s ease-in-out infinite;
+  animation: hero-shine 9s ease-in-out infinite;
+}
+
+@keyframes hero-shine {
+  0%, 65% {
+    left: -40%;
+    opacity: 0;
+  }
+
+  72% {
+    opacity: 1;
+  }
+
+  88%, 100% {
+    left: 120%;
+    opacity: 0;
+  }
 }
 
 /* ==============================
