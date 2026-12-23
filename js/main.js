@@ -1,0 +1,445 @@
+const BASE_URL = import.meta.env.BASE_URL;
+
+const grid = document.querySelector("#beats");
+const status = document.querySelector("#status");
+const year = document.querySelector("#year");
+
+const CONFIG = {
+  beatsUrl: `${BASE_URL}data/beats.json`,
+  coversPath: `${BASE_URL}covers`,
+  youtubeBase: "https://www.youtube.com/watch?v="
+};
+
+/* ==============================
+   FOOTER
+============================== */
+
+if (year) {
+  year.textContent = new Date().getFullYear();
+}
+
+/* ==============================
+   HERO ANIMATIONS
+============================== */
+
+const heroTitles = [
+  "TYPE BEATS",
+  "GLOBAL SOUNDS",
+  "UNIQUE BEATS",
+  "FOCUS BEATS"
+];
+
+const specialties = [
+  "DRILL",
+  "SPANISH GUITAR",
+  "CULTURAL VIBES",
+  "LATIN INFLUENCES",
+  "UNIQUE SOUNDS"
+];
+
+const heroTitle = document.querySelector("#hero-title-text");
+const specialtyText = document.querySelector("#specialty-text");
+
+const reducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)"
+).matches;
+
+const wait = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+async function changePhrase(element, phrase, isUniqueSounds = false) {
+  if (!element) return;
+
+  element.classList.add("is-changing");
+
+  await wait(650);
+
+  element.textContent = phrase;
+  element.classList.toggle("unique-sounds", isUniqueSounds);
+
+  element.classList.remove("is-changing");
+}
+
+async function runHeroAnimation() {
+  if (!heroTitle || !specialtyText || reducedMotion) return;
+
+  let titleIndex = 0;
+  let specialtyIndex = 0;
+
+  await wait(2500);
+
+  while (true) {
+    // Le titre change.
+    titleIndex = (titleIndex + 1) % heroTitles.length;
+
+    await changePhrase(
+      heroTitle,
+      heroTitles[titleIndex]
+    );
+
+    await wait(2200);
+
+    // La spécialité change.
+    specialtyIndex = (specialtyIndex + 1) % specialties.length;
+
+    await changePhrase(
+      specialtyText,
+      specialties[specialtyIndex],
+      specialties[specialtyIndex] === "UNIQUE SOUNDS"
+    );
+
+    await wait(2500);
+  }
+}
+
+runHeroAnimation();
+/* ==============================
+   YOUTUBE API
+============================== */
+
+let ytReady = Boolean(window.YT && window.YT.Player);
+let playerInstance = null;
+let activeCard = null;
+let activeBeat = null;
+let progressTimer = null;
+
+function loadYouTubeAPI() {
+  if (ytReady) return;
+
+  const previousCallback = window.onYouTubeIframeAPIReady;
+
+  window.onYouTubeIframeAPIReady = () => {
+    ytReady = true;
+
+    if (typeof previousCallback === "function") {
+      previousCallback();
+    }
+  };
+
+  if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+    const script = document.createElement("script");
+
+    script.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(script);
+  }
+}
+
+loadYouTubeAPI();
+
+/* ==============================
+   PLAYER CONTROLS
+============================== */
+
+function updateButtons(card, state) {
+  const play = card?.querySelector(".play-button");
+
+  if (!play) return;
+
+  const labels = {
+    play: "▶ PLAY",
+    playing: "▶ EN COURS",
+    paused: "▶ REPRENDRE",
+    ended: "▶ REJOUER"
+  };
+
+  play.textContent = labels[state] || labels.play;
+}
+
+function stopCurrent() {
+  if (progressTimer) {
+    clearInterval(progressTimer);
+    progressTimer = null;
+  }
+
+  const previousCard = activeCard;
+
+  if (playerInstance) {
+    playerInstance.destroy();
+    playerInstance = null;
+  }
+
+  document.querySelectorAll(".youtube-player-host").forEach(host => {
+    host.remove();
+  });
+
+  if (previousCard) {
+    updateButtons(previousCard, "play");
+
+    const progress = previousCard.querySelector(".progress");
+
+    if (progress) {
+      progress.value = 0;
+    }
+  }
+
+  activeCard = null;
+  activeBeat = null;
+}
+
+function updateProgress() {
+  if (!playerInstance || !activeCard) return;
+
+  try {
+    const duration = playerInstance.getDuration();
+    const current = playerInstance.getCurrentTime();
+    const progress = activeCard.querySelector(".progress");
+
+    if (duration > 0 && progress && !progress.matches(":active")) {
+      progress.value = (current / duration) * 100;
+    }
+  } catch (error) {
+    console.warn("Progression indisponible :", error);
+  }
+}
+
+function startProgressTimer() {
+  if (progressTimer) {
+    clearInterval(progressTimer);
+  }
+
+  progressTimer = setInterval(updateProgress, 500);
+}
+
+function playBeat(beat, card) {
+  if (!ytReady) {
+    if (status) {
+      status.textContent =
+        "Chargement du lecteur YouTube… Réessaie dans un instant.";
+    }
+
+    return;
+  }
+
+  // Si le beat est déjà chargé, on reprend la lecture.
+  if (activeBeat === beat.id && playerInstance) {
+    playerInstance.playVideo();
+    return;
+  }
+
+  // Arrêt du précédent beat.
+  stopCurrent();
+
+  activeCard = card;
+  activeBeat = beat.id;
+
+  const host = document.createElement("div");
+
+  host.className = "youtube-player-host";
+  host.id = `youtube-player-${beat.id}`;
+
+  document.body.appendChild(host);
+
+  playerInstance = new YT.Player(host.id, {
+    width: "200",
+    height: "200",
+    videoId: beat.id,
+
+    playerVars: {
+      autoplay: 1,
+      controls: 0,
+      playsinline: 1,
+      rel: 0
+    },
+
+    events: {
+      onReady(event) {
+        event.target.playVideo();
+        startProgressTimer();
+      },
+
+      onStateChange(event) {
+        if (!activeCard) return;
+
+        if (event.data === YT.PlayerState.PLAYING) {
+          updateButtons(activeCard, "playing");
+        }
+
+        if (event.data === YT.PlayerState.PAUSED) {
+          updateButtons(activeCard, "paused");
+        }
+
+        if (event.data === YT.PlayerState.ENDED) {
+          updateButtons(activeCard, "ended");
+
+          const progress = activeCard.querySelector(".progress");
+
+          if (progress) {
+            progress.value = 100;
+          }
+
+          if (progressTimer) {
+            clearInterval(progressTimer);
+            progressTimer = null;
+          }
+        }
+      },
+
+      onError(event) {
+        console.error("Erreur YouTube :", event.data);
+
+        if (status) {
+          status.textContent =
+            "Impossible de lire ce beat sur YouTube.";
+        }
+      }
+    }
+  });
+}
+
+/* ==============================
+   CREATE BEAT CARD
+============================== */
+
+function createCard(beat) {
+  const card = document.createElement("li");
+
+  card.className = "beat";
+
+  // Cover
+  const cover = document.createElement("div");
+
+  cover.className = "cover";
+
+  const img = document.createElement("img");
+
+  img.src = `${CONFIG.coversPath}/${beat.id}.jpg`;
+  img.alt = `Cover de ${beat.title}`;
+  img.loading = "lazy";
+
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = `https://i.ytimg.com/vi/${beat.id}/hqdefault.jpg`;
+  };
+
+  // Play button
+  const play = document.createElement("button");
+
+  play.type = "button";
+  play.className = "play-button";
+  play.textContent = "▶ PLAY";
+  play.setAttribute("aria-label", `Lire ${beat.title}`);
+
+  cover.append(img, play);
+
+  // Controls
+  const controls = document.createElement("div");
+
+  controls.className = "beat-controls";
+
+  const pause = document.createElement("button");
+
+  pause.type = "button";
+  pause.className = "pause-button";
+  pause.textContent = "Ⅱ PAUSE";
+  pause.setAttribute("aria-label", `Mettre en pause ${beat.title}`);
+
+  const stop = document.createElement("button");
+
+  stop.type = "button";
+  stop.className = "stop-button";
+  stop.textContent = "■ STOP";
+  stop.setAttribute("aria-label", `Arrêter ${beat.title}`);
+
+  const progress = document.createElement("input");
+
+  progress.type = "range";
+  progress.className = "progress";
+  progress.min = "0";
+  progress.max = "100";
+  progress.value = "0";
+  progress.step = "0.1";
+  progress.setAttribute("aria-label", `Position dans ${beat.title}`);
+
+  controls.append(pause, stop, progress);
+
+  // Title and date
+  const info = document.createElement("div");
+
+  info.className = "title";
+
+  const title = document.createElement("a");
+
+  title.textContent = beat.title;
+  title.href = `${CONFIG.youtubeBase}${encodeURIComponent(beat.id)}`;
+  title.target = "_blank";
+  title.rel = "noopener noreferrer";
+
+  const date = document.createElement("small");
+
+  date.textContent = beat.published
+    ? new Date(beat.published).toLocaleDateString("fr-FR")
+    : "";
+
+  info.append(title, date);
+
+  card.append(cover, controls, info);
+
+  // Events
+  play.addEventListener("click", () => {
+    playBeat(beat, card);
+  });
+
+  pause.addEventListener("click", () => {
+    if (activeCard === card && playerInstance) {
+      playerInstance.pauseVideo();
+    }
+  });
+
+  stop.addEventListener("click", () => {
+    if (activeCard === card) {
+      stopCurrent();
+    }
+  });
+
+  progress.addEventListener("input", () => {
+    if (activeCard !== card || !playerInstance) return;
+
+    const duration = playerInstance.getDuration();
+
+    if (duration > 0) {
+      const target = duration * Number(progress.value) / 100;
+      playerInstance.seekTo(target, true);
+    }
+  });
+
+  return card;
+}
+
+/* ==============================
+   LOAD BEATS
+============================== */
+
+async function loadBeats() {
+  try {
+    const response = await fetch(CONFIG.beatsUrl, {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status}`);
+    }
+
+    const beats = await response.json();
+
+    if (!Array.isArray(beats)) {
+      throw new Error("Le fichier JSON n'est pas un tableau.");
+    }
+
+    grid.replaceChildren(...beats.map(createCard));
+
+    status.textContent = beats.length
+      ? `${beats.length} BEATS AVAILABLE`
+      : "NO BEATS FOR NOW.";
+
+  } catch (error) {
+    console.error("Erreur de chargement des beats :", error);
+
+    if (status) {
+      status.textContent = "COULDN'T LOAD BEATS!";
+    }
+  }
+}
+
+if (grid && status) {
+  loadBeats();
+}
